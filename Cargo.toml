@@ -9,5 +9,5 @@ name = "day01"
 [[bin]]
 name = "day02"
 
-[dependencies]
+[dev-dependencies]
 indoc = "2"
