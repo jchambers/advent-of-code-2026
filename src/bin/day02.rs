@@ -57,23 +57,22 @@ impl Robot {
         let mut distance = 0u32;
 
         while !instructions.is_empty() {
-            for offset in (0..=6).rev() {
-                let optimal_waypoint = Waypoint::try_from((position as i8 + offset) % 6).unwrap();
+            let optimal_waypoint = (0..=6)
+                .rev()
+                .map(|offset| Waypoint::try_from((position as i8 + offset) % 6).unwrap())
+                .find(|waypoint| instructions.contains_key(waypoint))
+                .unwrap();
 
-                if let Some(count) = instructions.get(&optimal_waypoint) {
-                    distance += position.distance_to(optimal_waypoint) as u32;
-                    position = optimal_waypoint;
+            distance += position.distance_to(optimal_waypoint) as u32;
+            position = optimal_waypoint;
 
-                    if *count == 1 {
-                        // This was the last instruction of its kind, and we should remove it from
-                        // the map
-                        instructions.remove(&optimal_waypoint);
-                    } else {
-                        instructions.insert(optimal_waypoint, count - 1);
-                    }
+            let count = *instructions.get(&optimal_waypoint).unwrap();
 
-                    break;
-                }
+            if count == 1 {
+                // This was the last instruction of its kind, and we should remove it from the map
+                instructions.remove(&optimal_waypoint);
+            } else {
+                instructions.insert(optimal_waypoint, count - 1);
             }
         }
 
