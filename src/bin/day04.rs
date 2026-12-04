@@ -16,11 +16,23 @@ fn main() -> Result<(), Box<dyn Error>> {
             .collect::<Result<_, _>>()?;
 
         println!(
-            "Minimum instructions to print barcodes: {}",
+            "Minimum instructions to print individual barcodes: {}",
             barcodes
                 .iter()
                 .map(|barcode| barcode.min_instructions())
                 .sum::<usize>()
+        );
+
+        let single_barcode = Barcode::from_str(
+            &BufReader::new(File::open(path)?)
+                .lines()
+                .collect::<Result<Vec<String>, _>>()?
+                .join(""),
+        )?;
+
+        println!(
+            "Minimum instructions to print single concatenated barcode: {}",
+            single_barcode.min_instructions()
         );
 
         Ok(())
@@ -126,5 +138,14 @@ mod test {
         assert_eq!(4, Barcode::from_str("??bg?v??").unwrap().min_instructions());
         assert_eq!(1, Barcode::from_str("??b?????").unwrap().min_instructions());
         assert_eq!(1, Barcode::from_str("???").unwrap().min_instructions());
+
+        assert_eq!(
+            16,
+            Barcode::from_str(
+                "rro???g?g?????r???????g???yy?v?o???vb?g???y??v?or????r?o????????r??v?r"
+            )
+            .unwrap()
+            .min_instructions()
+        );
     }
 }
