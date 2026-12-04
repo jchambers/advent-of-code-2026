@@ -12,5 +12,8 @@ name = "day02"
 [[bin]]
 name = "day03"
 
+[[bin]]
+name = "day04"
+
 [dev-dependencies]
 indoc = "2"
