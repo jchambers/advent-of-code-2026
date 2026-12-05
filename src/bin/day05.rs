@@ -21,6 +21,11 @@ fn main() -> Result<(), Box<dyn Error>> {
             fancy_microwave.reachable_numbers(3).iter().sum::<u32>()
         );
 
+        println!(
+            "Sum of reachable numbers with any number of button presses: {}",
+            fancy_microwave.all_reachable_numbers(4).iter().sum::<u32>()
+        );
+
         Ok(())
     } else {
         Err("Usage: day05 INPUT_FILE_PATH".into())
@@ -46,6 +51,30 @@ impl FancyMicrowave {
                     self.buttons
                         .iter()
                         .map(|button| (button.apply(value), presses + 1)),
+                );
+            }
+        }
+
+        reachable_numbers
+    }
+
+    pub fn all_reachable_numbers(&self, max_length: u32) -> HashSet<u32> {
+        let mut reachable_numbers = HashSet::new();
+
+        let mut exploration_queue = VecDeque::new();
+        exploration_queue.push_front(0);
+
+        let max_value = 10u32.pow(max_length);
+
+        while let Some(value) = exploration_queue.pop_front() {
+            if reachable_numbers.insert(value) {
+                // We've discovered a new reachable number; add anything less than max_length digits
+                // to the exploration queue
+                exploration_queue.extend(
+                    self.buttons
+                        .iter()
+                        .map(|button| button.apply(value))
+                        .filter(|&v| v < max_value),
                 );
             }
         }
@@ -142,14 +171,25 @@ mod test {
     use crate::{Button, FancyMicrowave};
     use std::str::FromStr;
 
+    const TEST_BUTTONS: &str = "[9] [*9] [/2] [1->9] [oct] [bksp]";
+
     #[test]
     fn fancy_microwave_reachable_numbers() {
-        let fancy_microwave =
-            FancyMicrowave::from_str("[9] [*9] [/2] [1->9] [oct] [bksp]").unwrap();
+        let fancy_microwave = FancyMicrowave::from_str(TEST_BUTTONS).unwrap();
 
         assert_eq!(
             4268,
             fancy_microwave.reachable_numbers(3).iter().sum::<u32>()
+        );
+    }
+
+    #[test]
+    fn fancy_microwave_all_reachable_numbers() {
+        let fancy_microwave = FancyMicrowave::from_str(TEST_BUTTONS).unwrap();
+
+        assert_eq!(
+            35332647,
+            fancy_microwave.all_reachable_numbers(4).iter().sum::<u32>()
         );
     }
 
