@@ -12,6 +12,10 @@ fn main() -> Result<(), Box<dyn Error>> {
         let light_grid = LightGrid::try_from(BufReader::new(File::open(path)?))?;
 
         println!("Light at center of grid: {}", light_grid.center_light());
+        println!(
+            "Coordinates of light 2026 after alignment: {:?}",
+            light_grid.align([(1, (47, 30)), (2, (29, 59)), (3, (56, 35)),], 2026)?
+        );
 
         Ok(())
     } else {
@@ -111,6 +115,77 @@ impl LightGrid {
 
         &self[(center_index, center_index)]
     }
+
+    pub fn align(
+        &self,
+        constraints: [(u32, (i32, i32)); 3],
+        light: u32,
+    ) -> Result<(i32, i32), Box<dyn Error>> {
+        let centered_grid = {
+            let mut centered_grid = HashMap::with_capacity(self.lights.len());
+            let side_length = self.side_length();
+
+            for x in 0..side_length {
+                for y in 0..side_length {
+                    centered_grid.insert(
+                        self.lights[x + (y * side_length)],
+                        (
+                            x as i32 - (side_length as i32 / 2),
+                            y as i32 - (side_length as i32) / 2,
+                        ),
+                    );
+                }
+            }
+
+            centered_grid
+        };
+
+        for flip in [false, true] {
+            for rotations in 0..4 {
+                let mut aligned_grid = centered_grid.clone();
+
+                if flip {
+                    for coordinates in aligned_grid.values_mut() {
+                        *coordinates = (-coordinates.0, coordinates.1);
+                    }
+                }
+
+                for _ in 0..rotations {
+                    for coordinates in aligned_grid.values_mut() {
+                        *coordinates = (coordinates.1, -coordinates.0);
+                    }
+                }
+
+                // Regardless of the other constraints, translate so the first constraint is
+                // satisfied
+                let (delta_x, delta_y) = {
+                    let (x, y) = aligned_grid
+                        .get(&constraints[0].0)
+                        .ok_or("Light with constraint ID not found")?;
+
+                    (constraints[0].1.0 - x, constraints[0].1.1 - y)
+                };
+
+                for coordinates in aligned_grid.values_mut() {
+                    *coordinates = (coordinates.0 + delta_x, coordinates.1 + delta_y);
+                }
+
+                if constraints.iter().all(|(constraint_light, (x, y))| {
+                    // TODO Change this .expect into an `Err`
+                    aligned_grid
+                        .get(constraint_light)
+                        .expect("Light with constraint ID not found")
+                        == &(*x, *y)
+                }) {
+                    return Ok(*aligned_grid
+                        .get(&light)
+                        .ok_or("Light with constraint ID not found")?);
+                }
+            }
+        }
+
+        Err("Unresolvable constraints".into())
+    }
 }
 
 impl Index<(usize, usize)> for LightGrid {
@@ -138,12 +213,23 @@ mod test {
     "};
 
     #[test]
-    fn center_light() {
+    fn light_grid_center_light() {
         assert_eq!(
             6,
             *LightGrid::try_from(Cursor::new(TEST_GRID.as_bytes()))
                 .unwrap()
                 .center_light()
+        );
+    }
+
+    #[test]
+    fn light_grid_align() {
+        assert_eq!(
+            (12, 22),
+            LightGrid::try_from(Cursor::new(TEST_GRID.as_bytes()))
+                .unwrap()
+                .align([(1, (11, 20)), (2, (10, 22)), (3, (12, 20)),], 7)
+                .unwrap()
         );
     }
 }
