@@ -1,4 +1,5 @@
 use regex::regex;
+use std::collections::HashSet;
 use std::env;
 use std::error::Error;
 use std::fs::File;
@@ -12,6 +13,11 @@ fn main() -> Result<(), Box<dyn Error>> {
         let program = Program::try_from(BufReader::new(File::open(path)?))?;
 
         println!("Location ID: {}", program.exec(2026));
+
+        println!(
+            "Inputs leading to 2026: {}",
+            program.find_inputs(2026).len()
+        );
 
         Ok(())
     } else {
@@ -39,6 +45,21 @@ impl Program {
             .iter()
             .fold(seed, |acc, instruction| instruction.apply(acc))
     }
+
+    pub fn find_inputs(&self, output: i64) -> HashSet<i64> {
+        let mut outputs: HashSet<i64> = HashSet::from_iter(vec![output]);
+
+        for instruction in self.instructions.iter().rev() {
+            let inputs: HashSet<i64> = outputs
+                .iter()
+                .flat_map(|&input| instruction.invert(input))
+                .collect();
+
+            outputs = inputs
+        }
+
+        outputs
+    }
 }
 
 struct Instruction {
@@ -52,6 +73,18 @@ impl Instruction {
             self.operation.apply(acc)
         } else {
             acc
+        }
+    }
+
+    pub fn invert(&self, output: i64) -> Vec<i64> {
+        if self.condition.is_some() {
+            [output, self.operation.invert(output)]
+                .iter()
+                .copied()
+                .filter(|&input| self.apply(input) == output)
+                .collect()
+        } else {
+            vec![self.operation.invert(output)]
         }
     }
 }
@@ -106,6 +139,17 @@ impl Operation {
         match self {
             Operation::Add(n) => n + acc,
             Operation::Subtract(n) => n - acc,
+        }
+    }
+
+    // Finds the input `acc` value that would produce the given `output`
+    pub fn invert(&self, output: i64) -> i64 {
+        match self {
+            // output = acc + n => acc = output - n
+            Operation::Add(n) => output - n,
+
+            // output = n - acc => acc = n - output
+            Operation::Subtract(n) => n - output,
         }
     }
 }
@@ -172,6 +216,17 @@ mod test {
             Program::try_from(Cursor::new(TEST_PROGRAM.as_bytes()))
                 .unwrap()
                 .exec(2026)
+        );
+    }
+
+    #[test]
+    fn find_inputs() {
+        assert_eq!(
+            40,
+            Program::try_from(Cursor::new(TEST_PROGRAM.as_bytes()))
+                .unwrap()
+                .find_inputs(2026)
+                .len()
         );
     }
 }
